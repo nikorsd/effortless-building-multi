@@ -11,6 +11,11 @@ repositories {
         name = 'Modrinth'
         url = 'https://api.modrinth.com/maven'
     }
+    // Xaero's Maven — OPAC API (see common/build.gradle). Needed here because the common
+    // sources are recompiled in this loader project and compileOnly is not transitive.
+    maven {
+        url = 'https://chocabuilds.com/maven'
+    }
 }
 dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
@@ -27,6 +32,7 @@ dependencies {
     // Required for compilation because common module source files are compiled here too.
     // Only needed during compilation — the mod gracefully handles AE2 absence at runtime.
     compileOnly("org.appliedenergistics:appliedenergistics2:${ae2_version}")
+    compileOnly("xaero.pac:open-parties-and-claims-common-${minecraft_version}:${opac_version}") { transitive = false }
 //    modRuntimeOnly("org.appliedenergistics:appliedenergistics2:${ae2_version}")
     // Note: AE2 does not have a 1.21.1 fabric release yet
 }

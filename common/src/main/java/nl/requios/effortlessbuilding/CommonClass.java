@@ -1,6 +1,7 @@
 package nl.requios.effortlessbuilding;
 
 import nl.requios.effortlessbuilding.compat.ae2.AE2Integration;
+import nl.requios.effortlessbuilding.compat.opac.OPACIntegration;
 import nl.requios.effortlessbuilding.platform.Services;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.Items;
@@ -18,6 +19,10 @@ public class CommonClass {
 
         // Initialize optional AE2 integration (safe no-op if AE2 is not installed)
         AE2Integration.init();
+
+        // Initialize optional OPAC integration — blocks builds into claims the player lacks access to
+        // (safe no-op if OPAC is not installed)
+        OPACIntegration.init();
 
 //        Constants.LOG.info("Hello from Common init on {}! we are currently in a {} environment!", Services.PLATFORM.getPlatformName(), Services.PLATFORM.getEnvironmentName());
 //        Constants.LOG.info("The ID for diamonds is {}", BuiltInRegistries.ITEM.getKey(Items.DIAMOND));

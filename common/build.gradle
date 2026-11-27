@@ -16,6 +16,13 @@ neoForge {
     }
 }
 
+repositories {
+    // Xaero's Maven — hosts the Open Parties and Claims (OPAC) API used for the optional claim-protection integration.
+    maven {
+        url = "https://chocabuilds.com/maven"
+    }
+}
+
 dependencies {
     compileOnly group: 'org.spongepowered', name: 'mixin', version: '0.8.5'
     // fabric and neoforge both bundle mixinextras, so it is safe to use it in common
@@ -27,6 +34,11 @@ dependencies {
     // Adjust the version to match the AE2 release for your target Minecraft version.
     // Available on Maven Central: https://central.sonatype.com/artifact/org.appliedenergistics/appliedenergistics2
     compileOnly("org.appliedenergistics:appliedenergistics2:${ae2_version}")
+
+    // Open Parties and Claims — optional integration for blocking builds inside claims the player lacks access to.
+    // The multi-loader 'common' artifact carries the API we call; transitive = false keeps the build to just
+    // Xaero's Maven (OPAC supplies its own runtime dependencies when the mod is loaded).
+    compileOnly("xaero.pac:open-parties-and-claims-common-${minecraft_version}:${opac_version}") { transitive = false }
 }
 
 configurations {

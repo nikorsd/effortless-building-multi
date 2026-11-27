@@ -26,3 +26,5 @@ runs
 *-autosave.kra
 *.kra~
 *.png~
+
+.DS_Store

@@ -41,9 +41,18 @@ neoForge {
     }
 }
 
+repositories {
+    // Xaero's Maven — OPAC API (see common/build.gradle). Needed here because the common
+    // sources are recompiled in this loader project and compileOnly is not transitive.
+    maven {
+        url = "https://chocabuilds.com/maven"
+    }
+}
+
 dependencies {
     // Required for compilation because common module source files are compiled here too.
     compileOnly("org.appliedenergistics:appliedenergistics2:${ae2_version}")
+    compileOnly("xaero.pac:open-parties-and-claims-common-${minecraft_version}:${opac_version}") { transitive = false }
     // Requires NeoForge 21.1.169
 //    runtimeOnly("org.appliedenergistics:appliedenergistics2:${ae2_version}")
 }

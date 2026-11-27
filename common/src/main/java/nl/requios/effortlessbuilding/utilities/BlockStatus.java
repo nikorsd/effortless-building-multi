@@ -30,7 +30,9 @@ public enum BlockStatus {
     /** Survival: player doesn't have enough items. */
     INSUFFICIENT_ITEMS,
     /** Survival: breaking is disabled in server config. */
-    BREAKING_DISABLED;
+    BREAKING_DISABLED,
+    /** Player lacks claim access (Open Parties and Claims) for this position. */
+    CLAIM_DENIED;
 
     public boolean isValid() {
         return this == VALID;

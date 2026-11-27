@@ -1,10 +1,12 @@
 package nl.requios.effortlessbuilding.buildpipeline;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import nl.requios.effortlessbuilding.config.ServerConfig;
+import nl.requios.effortlessbuilding.compat.opac.OPACIntegration;
 import nl.requios.effortlessbuilding.utilities.*;
 
 /**
@@ -83,6 +85,22 @@ public class ConstraintSystem implements IBuildSystem {
                 if (!entry.isValid()) continue;
                 if (level.getBlockEntity(mapEntry.getKey()) != null) {
                     entry.markRejected(BlockStatus.PROTECTED_TILE_ENTITY);
+                }
+            }
+        }
+
+        // Claim access protection (Open Parties and Claims) — applies to ALL players (including creative),
+        // so it must run before the instabuild skip below. Server-only: the OPAC check needs a ServerLevel.
+        if (ServerConfig.INSTANCE.enforceClaimAccess && !level.isClientSide) {
+            ServerLevel serverLevel = (ServerLevel) level;
+            for (var mapEntry : blocks.entrySet()) {
+                BlockEntry entry = mapEntry.getValue();
+                if (!entry.isValid()) continue; // already rejected
+                boolean denied = isBreaking
+                        ? OPACIntegration.isBreakDenied(player, serverLevel, mapEntry.getKey(), entry.blockState)
+                        : OPACIntegration.isPlaceDenied(player, serverLevel, mapEntry.getKey(), entry.blockState);
+                if (denied) {
+                    entry.markRejected(BlockStatus.CLAIM_DENIED);
                 }
             }
         }
