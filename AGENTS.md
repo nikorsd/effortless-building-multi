@@ -46,4 +46,17 @@ While the player is mid-sequence (between clicks), `BuildPipelineClient.getPrevi
 .\gradlew.bat :fabric:compileJava :neoforge:compileJava
 .\gradlew.bat :fabric:runClient
 .\gradlew.bat :neoforge:runClient
+.\gradlew.bat :neoforge:runGameTestServer
 ```
+
+## Drag Safety
+- Blocks that claim space outside their own cell are never bulk placed; they fall back to vanilla single placement. `DragSafety.isDragSafe` is the gate behind `BuildPipeline.isBuildTriggerItem`, and `PacketHandler` re-checks it server-side.
+- Detection is automatic and world-independent, so client and server always agree:
+  - `MULTIPART_PROPERTY`: a `DoubleBlockHalf` / `BedPart` property (doors, beds, tall plants).
+  - `SHAPE_EXCEEDS_CELL`: the outline of any state reaches more than `OVERHANG_LIMIT` (0.25 blocks) outside the cell, ignoring random render offsets. Catches Mekanism bounding-box machines (Digital Miner etc.) and the Create Chain Conveyor; turbine/induction casings, panes, fences and the like stay draggable.
+  - `SHAPE_ERROR`: the shape needs a real world; treated as unsafe.
+  - Tags `effortlessbuilding:drag_unsafe` / `effortlessbuilding:drag_safe` override the result (both empty by default).
+- Guard: `PlacementRecorder` (fed by `MixinLevel`) records block changes at other positions while one entry is placed. If a block still occupies a foreign cell, the remaining copies of that item are skipped and a warning is logged; that is a classifier gap and should get a test.
+- Server config `dragSafetyEnabled` (default `true`) turns detection off; doors and beds stay excluded either way.
+- `/effortlessbuilding dragsafety dump` writes the sorted verdict table plus SHA-256 (over id, verdict, signals) to `<server>/effortlessbuilding/`; `/effortlessbuilding dragsafety explain <block>` shows one verdict.
+- Game tests (`neoforge/src/gametest`, not shipped in the jar) cover vanilla allow/deny lists, the guard, determinism and a full placement probe of every block item. To include the compat matrix, put Mekanism, Mekanism Generators and Create into `neoforge/runs/gameTestServer/mods` and run with a NeoForge version they accept, e.g. `-Pneoforge_version=21.1.219`.
