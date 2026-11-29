@@ -14,7 +14,7 @@ repositories {
     // Xaero's Maven — OPAC API (see common/build.gradle). Needed here because the common
     // sources are recompiled in this loader project and compileOnly is not transitive.
     maven {
-        url = 'https://chocabuilds.com/maven'
+        url = 'https://chocolateminecraft.com/maven'
     }
 }
 dependencies {

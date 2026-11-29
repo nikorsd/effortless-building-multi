@@ -19,7 +19,7 @@ neoForge {
 repositories {
     // Xaero's Maven — hosts the Open Parties and Claims (OPAC) API used for the optional claim-protection integration.
     maven {
-        url = "https://chocabuilds.com/maven"
+        url = "https://chocolateminecraft.com/maven"
     }
 }
 
