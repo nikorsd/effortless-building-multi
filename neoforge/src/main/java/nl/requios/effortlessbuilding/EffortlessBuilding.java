@@ -6,6 +6,7 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
@@ -160,6 +161,9 @@ public class EffortlessBuilding {
             WelcomeMessageStorage.load(event.getServer());
             BuildModeHintStorage.load(event.getServer());
         });
+
+        NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent event) ->
+                DragSafetyCommand.register(event.getDispatcher()));
 
         CommonClass.init();
     }

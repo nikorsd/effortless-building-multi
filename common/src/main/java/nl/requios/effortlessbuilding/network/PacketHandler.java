@@ -40,10 +40,18 @@ import nl.requios.effortlessbuilding.utilities.PlacedBlockTracker;
 import nl.requios.effortlessbuilding.utilities.UndoManager;
 import nl.requios.effortlessbuilding.item.RandomizerToolItem;
 
+import nl.requios.effortlessbuilding.utilities.DragSafety;
+import nl.requios.effortlessbuilding.utilities.PlacementRecorder;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import org.jetbrains.annotations.Nullable;
+
 import java.util.LinkedHashMap;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public class PacketHandler {
 
@@ -148,7 +156,9 @@ public class PacketHandler {
             for (var mapEntry : blockSet.validEntries()) {
                 if (!BuildSettings.canPlaceAt(level, mapEntry.getKey(), replaceMode, offHand)) continue;
                 Item item = mapEntry.getValue().item;
-                if (item instanceof BlockItem) required.merge(item, 1, Integer::sum);
+                if (item instanceof BlockItem blockItem && DragSafety.isDragSafe(blockItem)) {
+                    required.merge(item, 1, Integer::sum);
+                }
             }
 
             Map<Item, Integer> available = new HashMap<>();
@@ -165,13 +175,19 @@ public class PacketHandler {
             }
 
             Map<Item, Integer> used = new HashMap<>();
-            double yFrac = packet.hitLocation().y - Math.floor(packet.hitLocation().y);
+            Set<Item> guardTripped = new HashSet<>();
             for (var mapEntry : blockSet.validEntries()) {
                 BlockPos pos = mapEntry.getKey();
                 BlockEntry entry = mapEntry.getValue();
                 if (!(entry.item instanceof BlockItem blockItem)) continue;
+                if (!required.containsKey(entry.item) || guardTripped.contains(entry.item)) continue;
                 if (!creative && used.getOrDefault(entry.item, 0) >= available.getOrDefault(entry.item, 0)) continue;
                 if (!BuildSettings.canPlaceAt(level, pos, replaceMode, offHand)) continue;
+
+                ItemStack placementStack = new ItemStack(entry.item);
+                BlockState state = resolvePlacementState(level, player, pos, blockItem, placementStack, entry,
+                        packet.hitLocation(), packet.hitFace());
+                if (state == null) continue;
 
                 BlockState oldState = level.getBlockState(pos);
                 if (!creative && !oldState.canBeReplaced()) {
@@ -187,18 +203,14 @@ public class PacketHandler {
                     }
                 }
 
-                ItemStack placementStack = new ItemStack(entry.item);
-                Vec3 localHit = new Vec3(packet.hitLocation().x, pos.getY() + yFrac, packet.hitLocation().z);
-                BlockHitResult serverHit = new BlockHitResult(localHit, packet.hitFace(), pos, false);
-                BlockPlaceContext ctx = new OpenBlockPlaceContext(
-                        level, player, InteractionHand.MAIN_HAND, placementStack, serverHit);
-                BlockState state = blockItem.getBlock().getStateForPlacement(ctx);
-                if (state == null) state = blockItem.getBlock().defaultBlockState();
-                state = entry.applyTransforms(state);
-                level.setBlock(pos, state, 3);
+                List<BlockPos> foreign = placeRecorded(level, player, pos, state, null);
                 undoChanges.put(pos.immutable(), new UndoManager.BlockChange(oldState, state));
                 used.merge(entry.item, 1, Integer::sum);
                 placed++;
+                if (!foreign.isEmpty()) {
+                    guardTripped.add(entry.item);
+                    reportGuardHit(player, blockItem, pos, foreign);
+                }
             }
 
             if (!creative) {
@@ -207,6 +219,8 @@ public class PacketHandler {
                 }
             }
         } else if (held.getItem() instanceof BlockItem blockItem) {
+            // The client never starts a build sequence for these; refuse packets from clients that do.
+            if (!DragSafety.isDragSafe(blockItem)) return;
             Item heldItem = held.getItem();
             // Components belong to this exact stack. Do not let a filled or otherwise
             // customised block borrow plain copies from the inventory/AE2 network,
@@ -232,12 +246,15 @@ public class PacketHandler {
                 available = inventoryCount + ae2Extracted;
             }
 
-            double yFrac = packet.hitLocation().y - Math.floor(packet.hitLocation().y);
             for (var mapEntry : blockSet.validEntries()) {
                 BlockPos pos = mapEntry.getKey();
                 if (!creative && placed >= available) break;
 
                 if (BuildSettings.canPlaceAt(level, pos, replaceMode, offHand)) {
+                    BlockState state = resolvePlacementState(level, player, pos, blockItem, held,
+                            blockSet.get(pos), packet.hitLocation(), packet.hitFace());
+                    if (state == null) continue;
+
                     BlockState oldState = level.getBlockState(pos);
 
                     // Survival: give drops and damage tools for displaced non-replaceable blocks
@@ -255,19 +272,13 @@ public class PacketHandler {
                         }
                     }
 
-                    Vec3 localHit = new Vec3(packet.hitLocation().x, pos.getY() + yFrac, packet.hitLocation().z);
-                    BlockHitResult serverHit = new BlockHitResult(localHit, packet.hitFace(), pos, false);
-                    BlockPlaceContext ctx = new OpenBlockPlaceContext(level, player, InteractionHand.MAIN_HAND, held, serverHit);
-                    BlockState state = blockItem.getBlock().getStateForPlacement(ctx);
-                    if (state == null) state = blockItem.getBlock().defaultBlockState();
-                    BlockEntry entry = blockSet.get(pos);
-                    if (entry != null) {
-                        state = entry.applyTransforms(state);
-                    }
-                    level.setBlock(pos, state, 3);
-                    transferBlockItemData(level, player, pos, held);
+                    List<BlockPos> foreign = placeRecorded(level, player, pos, state, held);
                     undoChanges.put(pos.immutable(), new UndoManager.BlockChange(oldState, state));
                     placed++;
+                    if (!foreign.isEmpty()) {
+                        reportGuardHit(player, blockItem, pos, foreign);
+                        break;
+                    }
                 }
             }
 
@@ -347,6 +358,65 @@ public class PacketHandler {
             UndoManager.recordOperation(player, level.dimension(), undoChanges);
             PlacedBlockTracker.trackAll(player.getUUID(), level.dimension(), undoChanges.keySet());
         }
+    }
+
+    /**
+     * Computes the state a block item would place at {@code pos}, including the entry's mirror and
+     * rotation transforms.
+     *
+     * @param level       the level to place in
+     * @param player      the placing player
+     * @param pos         the target position
+     * @param blockItem   the item being placed
+     * @param stack       the stack used for the placement context
+     * @param entry       the build entry carrying transforms, or {@code null} for none
+     * @param hitLocation the player's original hit location; its fractional Y is reused per position
+     * @param hitFace     the face the player clicked
+     * @return the state to place, or {@code null} if the block refuses placement here (vanilla semantics)
+     */
+    public static @Nullable BlockState resolvePlacementState(ServerLevel level, ServerPlayer player, BlockPos pos,
+                                                             BlockItem blockItem, ItemStack stack,
+                                                             @Nullable BlockEntry entry, Vec3 hitLocation,
+                                                             Direction hitFace) {
+        double yFrac = hitLocation.y - Math.floor(hitLocation.y);
+        Vec3 localHit = new Vec3(hitLocation.x, pos.getY() + yFrac, hitLocation.z);
+        BlockHitResult serverHit = new BlockHitResult(localHit, hitFace, pos, false);
+        BlockPlaceContext ctx = new OpenBlockPlaceContext(level, player, InteractionHand.MAIN_HAND, stack, serverHit);
+        BlockState state = blockItem.getBlock().getStateForPlacement(ctx);
+        if (state == null) return null;
+        return entry != null ? entry.applyTransforms(state) : state;
+    }
+
+    /**
+     * Sets the block and, if a stack is given, transfers its item data, while recording whether the
+     * placement also occupied other positions (see {@link PlacementRecorder}).
+     *
+     * @param level     the level to place in
+     * @param player    the placing player
+     * @param pos       the target position
+     * @param state     the state to place
+     * @param dataStack the stack whose block-entity data is transferred, or {@code null} to skip that step
+     * @return the foreign-occupied positions; empty for a block that stays inside its own cell
+     */
+    public static List<BlockPos> placeRecorded(ServerLevel level, ServerPlayer player, BlockPos pos,
+                                               BlockState state, @Nullable ItemStack dataStack) {
+        PlacementRecorder.begin(level, pos);
+        List<BlockPos> foreign;
+        try {
+            level.setBlock(pos, state, 3);
+            if (dataStack != null) transferBlockItemData(level, player, pos, dataStack);
+        } finally {
+            foreign = PlacementRecorder.end();
+        }
+        return foreign;
+    }
+
+    private static void reportGuardHit(ServerPlayer player, BlockItem blockItem, BlockPos pos, List<BlockPos> foreign) {
+        Constants.LOG.warn("[EffortlessBuilding] Drag safety guard: {} at {} also occupied {}; remaining copies skipped. "
+                        + "Add the block to the effortlessbuilding:drag_unsafe tag if this repeats.",
+                BuiltInRegistries.BLOCK.getKey(blockItem.getBlock()), pos.toShortString(), foreign);
+        player.displayClientMessage(Component.translatable("effortlessbuilding.message.drag_guard",
+                blockItem.getBlock().getName()), true);
     }
 
     /**

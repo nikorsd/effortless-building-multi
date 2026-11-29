@@ -101,6 +101,7 @@
   "effortlessbuilding.message.too_hard": "Einige Blöcke haben die maximale Härte überschritten",
   "effortlessbuilding.message.protected_tile_entity": "Einige Blöcke wurden geschützt (Blockentitäten)",
   "effortlessbuilding.message.world_border": "Einige Blöcke befinden sich außerhalb der Weltgrenze oder Bauhöhe",
+  "effortlessbuilding.message.drag_guard": "%s belegt mehr als einen Block und wurde nur einmal platziert",
   "effortlessbuilding.message.not_operator": "Du musst Operator sein, um die Server-Konfiguration zu ändern",
   "effortlessbuilding.message.welcome_message": "Vielen Dank, dass du Effortless Building nutzt! Halte zum Starten %s gedrückt, um das Baumenü zu öffnen.",
   "effortlessbuilding.message.build_mode_hint": "Du hast einen Baumodus aktiviert! Halte einen Block in der Hand und klicke mit der rechten Maustaste, um die Startposition festzulegen. Ziele auf eine andere Stelle und klicke erneut mit der rechten Maustaste, um die Form zu bauen. Halte zum Deaktivieren %s gedrückt und wähle Deaktiviert.",
