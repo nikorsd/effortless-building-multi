@@ -3,6 +3,14 @@ plugins {
     id 'net.neoforged.moddev'
 }
 
+// Game tests live in their own source set so they never end up in the mod jar.
+sourceSets {
+    gametest {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+
 neoForge {
     version = neoforge_version
     // Automatically enable neoforge AccessTransformers if the file exists
@@ -33,19 +41,29 @@ neoForge {
         server {
             server()
         }
+        // Headless game tests: "./gradlew :neoforge:runGameTestServer". Optional compat mods
+        // (Mekanism, Create) go into runs/gameTestServer/mods, see AGENTS.md "Drag safety".
+        gameTestServer {
+            type = "gameTestServer"
+            gameDirectory = project.file('runs/gameTestServer')
+            sourceSet = sourceSets.gametest
+        }
     }
     mods {
         "${mod_id}" {
             sourceSet sourceSets.main
+            sourceSet sourceSets.gametest
         }
     }
 }
+
+neoForge.addModdingDependenciesTo(sourceSets.gametest)
 
 repositories {
     // Xaero's Maven — OPAC API (see common/build.gradle). Needed here because the common
     // sources are recompiled in this loader project and compileOnly is not transitive.
     maven {
-        url = "https://chocabuilds.com/maven"
+        url = "https://chocolateminecraft.com/maven"
     }
 }
 

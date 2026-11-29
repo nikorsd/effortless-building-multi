@@ -1,6 +1,7 @@
 package nl.requios.effortlessbuilding;
 
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -115,6 +116,9 @@ public class EffortlessBuilding implements ModInitializer {
             WelcomeMessageStorage.load(server);
             BuildModeHintStorage.load(server);
         });
+
+        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
+                DragSafetyCommand.register(dispatcher));
 
         CommonClass.init();
     }

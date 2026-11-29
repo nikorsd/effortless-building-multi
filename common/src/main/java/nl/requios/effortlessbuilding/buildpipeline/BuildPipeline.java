@@ -6,9 +6,6 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.DiggerItem;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.BedPart;
-import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.Vec3;
 import nl.requios.effortlessbuilding.buildmode.BuildModeEnum;
@@ -17,6 +14,7 @@ import nl.requios.effortlessbuilding.mixin.BucketItemAccessor;
 import nl.requios.effortlessbuilding.item.RandomizerToolItem;
 import nl.requios.effortlessbuilding.utilities.BlockEntry;
 import nl.requios.effortlessbuilding.utilities.BlockSet;
+import nl.requios.effortlessbuilding.utilities.DragSafety;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -64,20 +62,13 @@ public class BuildPipeline {
     /**
      * Returns {@code true} if right-clicking with this item should trigger the
      * build-mode sequence: block items and non-empty bucket items (water, lava, etc.).
-     * Multiblock items (doors, beds, tall plants) are excluded — they need vanilla's
-     * setPlacedBy logic which the mod's batch placement cannot replicate correctly.
+     * Block items that are not drag-safe (doors, beds, tall plants, blocks that claim space
+     * outside their cell) are excluded, see {@link DragSafety}; they keep vanilla placement.
      */
     public static boolean isBuildTriggerItem(ItemStack stack) {
         if (stack.getItem() instanceof RandomizerToolItem) return true;
         if (stack.getItem() instanceof BlockItem blockItem) {
-            BlockState defaultState = blockItem.getBlock().defaultBlockState();
-            for (var property : defaultState.getProperties()) {
-                if (property.getValueClass() == DoubleBlockHalf.class
-                        || property.getValueClass() == BedPart.class) {
-                    return false;
-                }
-            }
-            return true;
+            return DragSafety.isDragSafe(blockItem);
         }
         if (stack.getItem() instanceof BucketItem) {
             return !((BucketItemAccessor) stack.getItem()).effortlessbuilding$getFluid().isSame(Fluids.EMPTY);

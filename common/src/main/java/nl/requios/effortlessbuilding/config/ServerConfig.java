@@ -36,6 +36,8 @@ public class ServerConfig {
     public boolean showBuildModeHint = true;
     /** When OPAC is installed, refuse builds/breaks inside claims the player lacks access to. */
     public boolean enforceClaimAccess = true;
+    /** Leave blocks that occupy or claim space outside their own cell to vanilla single placement. */
+    public boolean dragSafetyEnabled = true;
 
     // --- Creative settings ---
     public int creativeReach = 200;
@@ -104,6 +106,7 @@ public class ServerConfig {
         this.showWelcomeMessage = other.showWelcomeMessage;
         this.showBuildModeHint = other.showBuildModeHint;
         this.enforceClaimAccess = other.enforceClaimAccess;
+        this.dragSafetyEnabled = other.dragSafetyEnabled;
 
         this.creativeReach = other.creativeReach;
         this.creativeMaxBlocksPlaced = other.creativeMaxBlocksPlaced;
@@ -135,6 +138,7 @@ public class ServerConfig {
         obj.addProperty("showWelcomeMessage", showWelcomeMessage);
         obj.addProperty("showBuildModeHint", showBuildModeHint);
         obj.addProperty("enforceClaimAccess", enforceClaimAccess);
+        obj.addProperty("dragSafetyEnabled", dragSafetyEnabled);
 
         obj.addProperty("creativeReach", creativeReach);
         obj.addProperty("creativeMaxBlocksPlaced", creativeMaxBlocksPlaced);
@@ -163,6 +167,7 @@ public class ServerConfig {
             if (obj.has("showWelcomeMessage")) config.showWelcomeMessage = obj.get("showWelcomeMessage").getAsBoolean();
             if (obj.has("showBuildModeHint")) config.showBuildModeHint = obj.get("showBuildModeHint").getAsBoolean();
             if (obj.has("enforceClaimAccess")) config.enforceClaimAccess = obj.get("enforceClaimAccess").getAsBoolean();
+            if (obj.has("dragSafetyEnabled")) config.dragSafetyEnabled = obj.get("dragSafetyEnabled").getAsBoolean();
 
             if (obj.has("creativeReach")) config.creativeReach = obj.get("creativeReach").getAsInt();
             if (obj.has("creativeMaxBlocksPlaced")) config.creativeMaxBlocksPlaced = obj.get("creativeMaxBlocksPlaced").getAsInt();
